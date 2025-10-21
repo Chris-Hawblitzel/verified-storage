@@ -125,7 +125,7 @@ impl MemoryMappedFile {
                 return Err(PmemError::CannotOpenPmFile);
             }
 
-            // Map a view of the file mapping into the address space of the process
+            // IMap a view of the file mapping into the address space of the process
             let h_map_addr = MapViewOfFile(
                 h_map_file,
                 FILE_MAP_ALL_ACCESS,

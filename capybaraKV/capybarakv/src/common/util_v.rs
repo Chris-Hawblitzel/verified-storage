@@ -61,7 +61,7 @@ pub proof fn lemma_seqs_flatten_equal_suffix(s: Seq<Seq<u8>>)
 
 // This lemma proves that if a map is injective, then inverting it twice produces
 // the original map.
-pub proof fn lemma_injective_map_is_invertible<K, V>(map: Map<K, V>)
+pub proof fn lemma_injective_map_is_invertible<K, V>(map: IMap<K, V>)
     requires 
         map.is_injective(),
     ensures 
@@ -77,18 +77,18 @@ pub proof fn lemma_injective_map_is_invertible<K, V>(map: Map<K, V>)
 
 // Proves that if a map `map` is injective, then `map.invert()` maps
 // its values to its keys.
-pub proof fn lemma_injective_map_inverse<K, V>(map: Map<K, V>)
+pub proof fn lemma_injective_map_inverse<K, V>(map: IMap<K, V>)
     requires 
         map.is_injective()
     ensures 
         forall |k: K| map.contains_key(k) ==> {
             let v = map[k];
-            map.invert()[v] == k
+            map.invert().contains_pair(v, k)
         }
 {
     assert forall |k: K| map.contains_key(k) implies {
         let v = map[k];
-        map.invert()[v] == k
+        map.invert().contains_pair(v, k)
     } by {
         let v = map[k];
         if map.invert()[v] != k {
@@ -114,15 +114,15 @@ pub proof fn lemma_seq_len_when_no_dup_and_all_values_in_range(s: Seq<int>, min:
     ensures 
         s.len() <= max - min,
 {
-    let s_set = s.to_set();
+    let s_set = s.to_iset();
     // s_set.len() == s.len() because s has no duplicates
     s.unique_seq_to_set();
     // because s_set only has values between min and max, it's a subset 
     // of the set containing all values between min and max
-    assert(s_set.subset_of(set_int_range(min, max)));
-    lemma_int_range(min, max);
-    lemma_len_subset(s_set, set_int_range(min, max));
-    assert(s.len() <= set_int_range(min, max).len());
+    assert(s_set.subset_of(<int as vstd::set::FiniteRange>::range_iset(min, max)));
+//    lemma_int_range(min, max);
+    lemma_len_subset(s_set, <int as vstd::set::FiniteRange>::range_iset(min, max));
+    assert(s.len() <= <int as vstd::set::FiniteRange>::range_iset(min, max).len());
 }
 
 // This executable function clones a vector of objects of type `T`
@@ -161,7 +161,7 @@ pub exec fn extend_vec_u8_from_slice(v: &mut Vec<u8>, s: &[u8])
 
 // Proves that, given that `s` is finite, it contains `v` if and only if
 // `s.to_seq()` contains `v`.
-pub proof fn lemma_set_to_seq_contains_iff_set_contains<A>(s: Set<A>, v: A)
+pub proof fn lemma_set_to_seq_contains_iff_set_contains<A>(s: ISet<A>, v: A)
     requires
         s.finite(),
     ensures
@@ -193,7 +193,7 @@ pub proof fn lemma_set_to_seq_contains_iff_set_contains<A>(s: Set<A>, v: A)
 
 // Proves that, given that `s` is finite, `s.to_seq()` has the same length as `s`
 // and has no duplicates.
-pub proof fn lemma_set_to_seq_has_same_length_with_no_duplicates<A>(s: Set<A>)
+pub proof fn lemma_set_to_seq_has_same_length_with_no_duplicates<A>(s: ISet<A>)
     requires
         s.finite(),
     ensures
@@ -219,8 +219,8 @@ pub proof fn lemma_set_to_seq_has_same_length_with_no_duplicates<A>(s: Set<A>)
 // functions `f` and `g`, where `f` maps elements from `s1` to `s2`
 // and `g` maps elements from `s2` to `s1`.
 pub proof fn lemma_bijection_makes_sets_have_equal_size<A, B>(
-    s1: Set<A>,
-    s2: Set<B>,
+    s1: ISet<A>,
+    s2: ISet<B>,
     f: spec_fn(A) -> B,
     g: spec_fn(B) -> A,
 )
@@ -251,12 +251,12 @@ pub proof fn lemma_bijection_makes_sets_have_equal_size<A, B>(
 
     let q2 = Seq::<B>::new(q1.len(), |i: int| f(q1[i]));
 
-    // Prove that `q2.to_set() == s2`. This also establishes that `s2`
+    // Prove that `q2.to_iset() == s2`. This also establishes that `s2`
     // is finite, from the ambient broadcast proof
     // `vstd::seq_lib::seq_to_set_is_finite`.
 
-    assert(q2.to_set() =~= s2) by {
-        assert forall|y: B| #[trigger] q2.to_set().contains(y) implies s2.contains(y) by {
+    assert(q2.to_iset() =~= s2) by {
+        assert forall|y: B| #[trigger] q2.to_iset().contains(y) implies s2.contains(y) by {
             assert(q2.contains(y));
             let i = choose|i: int| 0 <= i < q2.len() && q2[i] == y;
             assert(y == f(q1[i]));
@@ -264,13 +264,13 @@ pub proof fn lemma_bijection_makes_sets_have_equal_size<A, B>(
             assert(s1.contains(q1[i]));
             assert(s2.contains(f(q1[i]))); // by bijectivity
         }
-        assert forall|y: B| #[trigger] s2.contains(y) implies q2.to_set().contains(y) by {
+        assert forall|y: B| #[trigger] s2.contains(y) implies q2.to_iset().contains(y) by {
             assert(s1.contains(g(y))); // by bijectivity
             let x = g(y);
             assert(q1.contains(x));
             let i = choose|i: int| 0 <= i < q1.len() && q1[i] == x;
             assert(q2[i] == f(x));
-            assert(q2.to_set().contains(f(x)));
+            assert(q2.to_iset().contains(f(x)));
             assert(f(x) == y);
         }
     }
@@ -399,7 +399,7 @@ pub proof fn lemma_two_seqs_with_no_duplicates_and_same_to_set_are_permutations<
     requires
         s1.no_duplicates(),
         s2.no_duplicates(),
-        s1.to_set() == s2.to_set(),
+        s1.to_iset() == s2.to_iset(),
     ensures
         s1.to_multiset() == s2.to_multiset(),
 {
@@ -411,14 +411,14 @@ pub proof fn lemma_two_seqs_with_no_duplicates_and_same_to_set_are_permutations<
     broadcast use to_multiset_contains;
     assert forall|x| m1.contains(x) implies m2.contains(x) && m2.count(x) == m1.count(x) by {
         assert(s1.contains(x));
-        assert(s1.to_set().contains(x));
-        assert(s2.to_set().contains(x));
+        assert(s1.to_iset().contains(x));
+        assert(s2.to_iset().contains(x));
         assert(s2.contains(x));
     }
     assert forall|x| m2.contains(x) implies m1.contains(x) && m2.count(x) == m1.count(x) by {
         assert(s2.contains(x));
-        assert(s2.to_set().contains(x));
-        assert(s1.to_set().contains(x));
+        assert(s2.to_iset().contains(x));
+        assert(s1.to_iset().contains(x));
         assert(s1.contains(x));
     }
     assert(m1 =~= m2);

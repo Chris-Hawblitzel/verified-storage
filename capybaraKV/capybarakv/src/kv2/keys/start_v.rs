@@ -34,7 +34,7 @@ where
             journal.valid(),
             journal.recover_idempotent(),
             journal@.valid(),
-            journal@.journaled_addrs == Set::<int>::empty(),
+            journal@.journaled_addrs == ISet::<int>::empty(),
             journal@.durable_state == journal@.read_state,
             journal@.read_state == journal@.commit_state,
             journal@.constants.app_area_start <= sm.start(),
@@ -53,8 +53,8 @@ where
                     &&& keys@.tentative == Some(recovered_state)
                     &&& recovered_state.key_info.dom().finite()
                     &&& keys@.used_slots == recovered_state.key_info.dom().len()
-                    &&& item_addrs@ == recovered_state.item_addrs()
-                    &&& list_addrs@.to_set() == recovered_state.list_addrs()
+                    &&& item_addrs@.to_infinite() == recovered_state.item_addrs()
+                    &&& list_addrs@.to_iset() == recovered_state.list_addrs()
                     &&& !list_addrs@.contains(0)
                 },
                 Err(KvError::CRCMismatch) => !journal@.pm_constants.impervious_to_corruption(),
@@ -83,7 +83,7 @@ where
                 journal.valid(),
                 journal.recover_idempotent(),
                 journal@.valid(),
-                journal@.journaled_addrs == Set::<int>::empty(),
+                journal@.journaled_addrs == ISet::<int>::empty(),
                 journal@.durable_state == journal@.read_state,
                 journal@.read_state == journal@.commit_state,
                 journal@.constants.app_area_start <= sm.start(),
@@ -114,7 +114,7 @@ where
                 memory_mapping.consistent(*sm),
                 memory_mapping.consistent_with_state(journal@.read_state, *sm),
                 memory_mapping.consistent_with_free_list_and_pending_deallocations(free_list@, Seq::<u64>::empty()),
-                memory_mapping.consistent_with_hash_table(m@),
+                memory_mapping.consistent_with_hash_table(m@.to_infinite()),
                 forall|i: int| #![trigger free_list@[i]] 0 <= i < free_list@.len() ==> {
                     let free_row_addr = free_list@[i];
                     &&& sm.table.validate_row_addr(free_row_addr)
@@ -226,8 +226,8 @@ where
 
         let ghost recovered_state = Self::recover(journal@.read_state, *sm).unwrap();
         assert(keys@.durable =~= recovered_state);
-        assert(item_addrs@ =~= recovered_state.item_addrs());
-        assert(list_addrs@.to_set() =~= recovered_state.list_addrs());
+        assert(item_addrs@.to_infinite() =~= recovered_state.item_addrs());
+        assert(list_addrs@.to_iset() =~= recovered_state.list_addrs());
 
         proof {
             memory_mapping.lemma_corresponds_implication_for_free_list_length(free_list@, *sm);

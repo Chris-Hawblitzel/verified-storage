@@ -271,7 +271,7 @@ exec fn main_first_time<PM, A>(mut pm: PM, app: A)
     // Initialize the contents of the persistent memory.
     app.setup(&mut pm);
 
-    // Set up the atomic invariant to keep track of the durable state.
+    // ISet up the atomic invariant to keep track of the durable state.
     let (mut pm_atomic, Tracked(r)) = PersistentMemoryRegionAtomic::new(pm);
 
     let ghost pred = DurablePredicate{

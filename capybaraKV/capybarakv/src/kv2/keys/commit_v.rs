@@ -50,11 +50,36 @@ where
 
         proof {
             self.memory_mapping@.lemma_corresponds_implication_for_free_list_length(self.free_list@, self.sm);
+//assert(self.memory_mapping@.key_info.dom().finite());
         }
 
         assert(self@ =~= (KeyTableView{ durable: old(self)@.tentative.unwrap(), used_slots: self@.used_slots,
                                         ..old(self)@ }));
+// durable == self.internal_view().apply_undo_records(self.undo_records@, self.sm).unwrap().as_snapshot()
+//proof {
+//assert(self@.durable == old(self)@.tentative.unwrap());
+//assert(old(self)@.tentative.is_some());
+//
+//let tentative = old(self)@.tentative.unwrap();
+//assert(tentative == old(self).memory_mapping@.as_snapshot());
+//
+//assert(tentative.key_info ==
+//    IMap::<K, KeyTableRowMetadata>::new(
+//                |k: K| old(self).memory_mapping@.key_info.contains_key(k),
+//                |k: K| old(self).memory_mapping@.row_info[old(self).memory_mapping@.key_info[k]]->rm,
+//            )
+//);
+////this makes it work:
+////assert(tentative.key_info.dom() == old(self).memory_mapping@.key_info.dom());
+//
+//
+//assert(old(self)@.tentative.unwrap().key_info.dom().finite());
+//
+//assert(self@.durable.key_info.dom().finite());
+//assume(false);
+//}
     }
+
 }
 
 }

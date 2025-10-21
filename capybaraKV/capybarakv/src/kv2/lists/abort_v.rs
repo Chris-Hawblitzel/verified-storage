@@ -19,9 +19,9 @@ impl<L> ListTableInternalView<L>
     where
         L: PmCopy + LogicalRange + Sized + std::fmt::Debug,
 {
-    pub(super) open spec fn abort_m(self) -> Map<u64, ListTableEntryView<L>>
+    pub(super) open spec fn abort_m(self) -> IMap<u64, ListTableEntryView<L>>
     {
-        Map::<u64, ListTableEntryView<L>>::new(
+        IMap::<u64, ListTableEntryView<L>>::new(
             |list_addr: u64| {
                 ||| self.deletes_inverse.contains_key(list_addr)
                 ||| {
@@ -40,9 +40,9 @@ impl<L> ListTableInternalView<L>
         )
     }
 
-    pub(super) open spec fn abort_row_info(self) -> Map<u64, ListRowDisposition>
+    pub(super) open spec fn abort_row_info(self) -> IMap<u64, ListRowDisposition>
     {
-        Map::<u64, ListRowDisposition>::new(
+        IMap::<u64, ListRowDisposition>::new(
             |row_addr: u64| self.row_info.contains_key(row_addr),
             |row_addr: u64| match self.row_info[row_addr] {
                 ListRowDisposition::InPendingAllocationList{ pos } =>
@@ -62,7 +62,7 @@ impl<L> ListTableInternalView<L>
             tentative_mapping: self.durable_mapping,
             row_info: self.abort_row_info(),
             m: self.abort_m(),
-            deletes_inverse: Map::<u64, nat>::empty(),
+            deletes_inverse: IMap::<u64, nat>::empty(),
             deletes: Seq::<ListSummary>::empty(),
             modifications: Seq::<Option<u64>>::empty(),
             free_list: self.free_list + self.pending_allocations,

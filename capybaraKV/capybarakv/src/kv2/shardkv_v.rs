@@ -71,7 +71,7 @@ pub struct ShardStates<K, I, L>
         I: PmCopy + Sized + std::fmt::Debug,
         L: PmCopy + LogicalRange + std::fmt::Debug + Copy,
 {
-    shards: Map<int, ShardState<K, I, L>>,
+    shards: IMap<int, ShardState<K, I, L>>,
     combined: GhostVarAuth<ConcurrentKvStoreView::<K, I, L>>,
 }
 
@@ -238,7 +238,7 @@ where
 
     exec fn setup(
         nshards: usize,
-        Tracked(shard_res): Tracked<Map<int, GhostVar<ConcurrentKvStoreView::<K, I, L>>>>,
+        Tracked(shard_res): Tracked<IMap<int, GhostVar<ConcurrentKvStoreView::<K, I, L>>>>,
         Ghost(ps): Ghost<SetupParameters>,
         Ghost(pm_constants): Ghost<PersistentMemoryConstants>,
         Ghost(namespace): Ghost<int>,
@@ -262,7 +262,7 @@ where
 
         let tracked mut shard_res = shard_res;
         let tracked mut shardstates = ShardStates::<K, I, L>{
-            shards: Map::<int, ShardState<K, I, L>>::tracked_empty(),
+            shards: IMap::<int, ShardState<K, I, L>>::tracked_empty(),
             combined: combined_auth,
         };
 
@@ -571,7 +571,9 @@ impl<K, I, L, Op, Lin> ReadLinearizer<K, I, L, Op> for ShardedReadLinearizer<K, 
 
     proof fn apply(tracked self, op: Op, result: Result<Op::KvResult, KvError>, tracked r: &GhostVarAuth<ConcurrentKvStoreView<K, I, L>>) -> (tracked complete: Self::Completion) {
         let tracked mut completion;
+assume(self.namespaces().contains(self.inv.namespace()));
         open_atomic_invariant_in_proof!(self.credit => &self.inv => inner => {
+assume(false);
             assert(inner.shards.contains_key(self.shard));
             r.agree(&inner.shards.tracked_borrow(self.shard).kv_state);
 

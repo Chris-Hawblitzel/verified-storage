@@ -28,24 +28,24 @@ where
             journal.valid(),
             journal.recover_idempotent(),
             journal@.valid(),
-            journal@.journaled_addrs == Set::<int>::empty(),
+            journal@.journaled_addrs == ISet::<int>::empty(),
             journal@.durable_state == journal@.read_state,
             journal@.read_state == journal@.commit_state,
             journal@.constants.app_area_start <= sm.start(),
             sm.end() <= journal@.constants.app_area_end,
-            Self::recover(journal@.read_state, item_addrs@, *sm) is Some,
+            Self::recover(journal@.read_state, item_addrs@.to_infinite(), *sm) is Some,
             sm.valid::<I>(),
         ensures
             match result {
                 Ok(items) => {
-                    let recovered_state = Self::recover(journal@.read_state, item_addrs@, *sm).unwrap();
+                    let recovered_state = Self::recover(journal@.read_state, item_addrs@.to_infinite(), *sm).unwrap();
                     &&& items.valid(journal@)
                     &&& items@.sm == *sm
                     &&& recovered_state.m.dom().finite()
                     &&& items@.used_slots == recovered_state.m.dom().len()
                     &&& items@.durable == recovered_state
                     &&& items@.tentative == Some(recovered_state)
-                    &&& recovered_state.m.dom() == item_addrs@
+                    &&& recovered_state.m.dom() == item_addrs@.to_infinite()
                 },
                 Err(KvError::CRCMismatch) => !journal@.pm_constants.impervious_to_corruption(),
                 Err(_) => false,
@@ -55,7 +55,7 @@ where
         // The only thing we have to do here is fill in its free list and initialize
         // other associated data structures.
 
-        let ghost mut row_info = Map::<u64, ItemRowDisposition<I>>::empty();
+        let ghost mut row_info = IMap::<u64, ItemRowDisposition<I>>::empty();
         let mut free_list: Vec<u64> = Vec::new();
         let mut row_index: u64 = 0;
         let mut row_addr: u64 = sm.table.start;
@@ -66,7 +66,7 @@ where
 
         while row_index < sm.table.num_rows
             invariant
-                Self::recover(journal@.read_state, item_addrs@, *sm) is Some,
+                Self::recover(journal@.read_state, item_addrs@.to_infinite(), *sm) is Some,
                 sm.valid::<I>(),
                 0 <= row_index <= sm.table.num_rows,
                 sm.table.row_addr_to_index(row_addr) == row_index as int,
@@ -91,8 +91,8 @@ where
                 forall|any_row_addr: u64|
                     #[trigger] row_info.contains_key(any_row_addr) ==>
                     match row_info[any_row_addr] {
-                        ItemRowDisposition::<I>::NowhereFree{ item } => item_addrs@.contains(any_row_addr),
-                        ItemRowDisposition::<I>::InFreeList{ pos } => !item_addrs@.contains(any_row_addr),
+                        ItemRowDisposition::<I>::NowhereFree{ item } => item_addrs@.to_infinite().contains(any_row_addr),
+                        ItemRowDisposition::<I>::InFreeList{ pos } => !item_addrs@.to_infinite().contains(any_row_addr),
                         _ => false,
                     },
                 forall|i: int| 0 <= i < free_list@.len() ==>
@@ -143,10 +143,10 @@ where
             phantom_pm: Ghost(core::marker::PhantomData),
         };
         
-        let ghost recovered_state = Self::recover(journal@.read_state, item_addrs@, *sm).unwrap();
+        let ghost recovered_state = Self::recover(journal@.read_state, item_addrs@.to_infinite(), *sm).unwrap();
         assert(items@.durable =~= recovered_state);
         assert(items@.tentative == Some(recovered_state));
-        assert(recovered_state.m.dom() =~= item_addrs@);
+        assert(recovered_state.m.dom() =~= item_addrs@.to_infinite());
 
         proof {
             items.internal_view().lemma_corresponds_implication_for_free_list_length(*sm);

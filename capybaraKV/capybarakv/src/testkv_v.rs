@@ -202,7 +202,7 @@ pub enum BlockOffsetType {
 //         PersistentMemoryCheck::DontCheckForPersistentMemory,
 //     ).ok()?;
 
-//     // Set up the memory regions to contain a multilog. The capacities will be less
+//     // ISet up the memory regions to contain a multilog. The capacities will be less
 //     // than 4096 and 1024 because a few bytes are needed in each region for metadata.
 //     let (capacities, multilog_id) = MultiLogImpl::setup(&mut pm_regions).ok()?;
 //     runtime_assert(capacities.len() == 2);
@@ -306,7 +306,7 @@ pub enum BlockOffsetType {
 //         PersistentMemoryCheck::DontCheckForPersistentMemory,
 //     ).ok()?;
 
-//     // Set up the memory region to contain a log. The capacity will be less than
+//     // ISet up the memory region to contain a log. The capacity will be less than
 //     // the file size because a few bytes are needed for metadata.
 //     let (capacity, log_id) = LogImpl::setup(&mut pm_region).ok()?;
 //     runtime_assert(capacity <= 1024);

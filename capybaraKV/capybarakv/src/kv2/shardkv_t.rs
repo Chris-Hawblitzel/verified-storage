@@ -48,7 +48,7 @@ where
 
     exec fn setup(
         nshards: usize,
-        Tracked(shard_res): Tracked<Map<int, GhostVar<ConcurrentKvStoreView::<K, I, L>>>>,
+        Tracked(shard_res): Tracked<IMap<int, GhostVar<ConcurrentKvStoreView::<K, I, L>>>>,
         Ghost(ps): Ghost<SetupParameters>,
         Ghost(pm_constants): Ghost<PersistentMemoryConstants>,
         Ghost(namespace): Ghost<int>,
@@ -320,7 +320,7 @@ pub exec fn setup<PM, K, I, L>(
     let nshards = pms.len();
     let mut pms_mut = pms;
     let mut shard_kvs: Vec<ConcurrentKvStore::<PM, K, I, L>> = Vec::new();
-    let tracked mut shard_res = Map::<int, GhostVar<ConcurrentKvStoreView::<K, I, L>>>::tracked_empty();
+    let tracked mut shard_res = IMap::<int, GhostVar<ConcurrentKvStoreView::<K, I, L>>>::tracked_empty();
 
     for idx in 0..nshards
         invariant

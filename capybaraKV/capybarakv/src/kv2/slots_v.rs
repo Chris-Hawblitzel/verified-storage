@@ -123,7 +123,7 @@ where
             );
         }
 
-        assert(keys_with_lists_seq_mapped.to_set() =~= list_addr_seq.to_set()) by {
+        assert(keys_with_lists_seq_mapped.to_iset() =~= list_addr_seq.to_iset()) by {
             let s1 = keys_with_lists_seq_mapped;
             let s2 = list_addr_seq;
             assert forall|row_addr: u64| s1.contains(row_addr) implies s2.contains(row_addr) by {

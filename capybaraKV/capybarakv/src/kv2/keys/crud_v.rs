@@ -22,6 +22,20 @@ verus! {
 
 broadcast use vstd::std_specs::hash::group_hash_axioms;
 
+//broadcast axiom fn b<K, V>(m: Map<K, V>, k: K)
+//    requires
+//        #[trigger] m.contains_key(k),
+//    ensures
+//        m.to_infinite().contains_key(k),
+//;
+//
+//broadcast axiom fn c<K, V>(m: std::collections::HashMap<K, V>, k: K)
+//    requires
+//        #[trigger] m@.contains_key(k),
+//    ensures
+//        m@.to_infinite().contains_key(k),
+//;
+
 impl<PM, K> KeyTable<PM, K>
 where
     PM: PersistentMemoryRegion,
@@ -42,9 +56,43 @@ where
                 },
             }
     {
+//broadcast use c;
         match self.m.get(k) {
-            None => None,
-            Some(concrete_key_info) => Some((concrete_key_info.row_addr, concrete_key_info.rm)),
+            None => {
+//assume(!self@.tentative.unwrap().key_info.contains_key(*k));
+                None
+            }
+            Some(concrete_key_info) => {
+proof {
+let key_addr = concrete_key_info.row_addr;
+let rm = concrete_key_info.rm;
+let tentative = self@.tentative.unwrap();
+assert(tentative == self.internal_view().as_snapshot());
+assert(tentative == self.internal_view().memory_mapping.as_snapshot());
+assert(tentative == self.memory_mapping@.as_snapshot());
+
+assert(tentative.key_info ==
+    IMap::<K, KeyTableRowMetadata>::new(
+                |k: K| self.memory_mapping@.key_info.contains_key(k),
+                |k: K| self.memory_mapping@.row_info[self.memory_mapping@.key_info[k]]->rm,
+            )
+);
+
+// probably a bad trigger because of "to_infinite()"
+assert(forall|k: K| #[trigger] self.m@.to_infinite().contains_key(k) ==> self.memory_mapping@.key_info.contains_key(k));
+
+//this makes it work:
+//assert(self.m@.to_infinite().contains_key(*k));
+
+assert(self.memory_mapping@.key_info.contains_key(*k));
+
+assert(tentative.key_info.contains_key(*k));
+
+assert(tentative.key_info[*k] == rm);
+assert(self.key_corresponds_to_key_addr(*k, key_addr));
+}
+                Some((concrete_key_info.row_addr, concrete_key_info.rm))
+            }
         }
     }
 
@@ -158,7 +206,7 @@ where
                     &&& seqs_match_except_in_range(old(journal)@.commit_state, journal@.commit_state,
                                                  row_addr as int, row_addr + self.sm.table.row_size)
                     &&& journal@.journaled_addrs == old(journal)@.journaled_addrs +
-                        Set::<int>::new(|i: int| row_addr + self.sm.row_cdb_start <= i
+                        ISet::<int>::new(|i: int| row_addr + self.sm.row_cdb_start <= i
                                       < row_addr + self.sm.row_cdb_start + u64::spec_size_of())
                     &&& journal@.remaining_capacity >= old(journal)@.remaining_capacity -
                            spec_journal_entry_overhead() - u64::spec_size_of()
@@ -703,7 +751,7 @@ where
             self.valid(journal@),
             self@.tentative is Some,
         ensures
-            result@.to_set() == self@.tentative.unwrap().key_info.dom(),
+            result@.to_iset() == self@.tentative.unwrap().key_info.dom(),
             result@.no_duplicates(),
     {
         broadcast use vstd::std_specs::hash::group_hash_axioms;
@@ -720,10 +768,10 @@ where
             result.push(*k);
         }
 
-        assert(result@.to_set() =~= self@.tentative.unwrap().key_info.dom()) by {
-            assert(keys@.1.to_set() == self.m@.dom());
+        assert(result@.to_iset() =~= self@.tentative.unwrap().key_info.dom()) by {
+            assert(keys@.1.to_iset() == self.m@.dom().to_infinite());
             assert(keys@.1.take(keys@.1.len() as int) =~= keys@.1);
-            assert(self.m@.dom() =~= self@.tentative.unwrap().key_info.dom());
+            assert(self.m@.dom().to_infinite() =~= self@.tentative.unwrap().key_info.dom());
         }
 
         result
