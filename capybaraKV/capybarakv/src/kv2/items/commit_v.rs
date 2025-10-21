@@ -42,7 +42,7 @@ where
     {
         let ghost new_row_info =
             Map::<u64, ItemRowDisposition<I>>::new(
-                |row_addr: u64| self.row_info@.contains_key(row_addr),
+                self.row_info@.dom(),
                 |row_addr: u64| match self.row_info@[row_addr] {
                     ItemRowDisposition::<I>::InPendingAllocationList{ pos, item } =>
                         ItemRowDisposition::<I>::NowhereFree{ item },

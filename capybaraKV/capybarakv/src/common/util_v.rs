@@ -83,12 +83,12 @@ pub proof fn lemma_injective_map_inverse<K, V>(map: Map<K, V>)
     ensures 
         forall |k: K| map.contains_key(k) ==> {
             let v = map[k];
-            map.invert()[v] == k
+            map.invert().contains_pair(v, k)
         }
 {
     assert forall |k: K| map.contains_key(k) implies {
         let v = map[k];
-        map.invert()[v] == k
+        map.invert().contains_pair(v, k)
     } by {
         let v = map[k];
         if map.invert()[v] != k {
@@ -119,10 +119,10 @@ pub proof fn lemma_seq_len_when_no_dup_and_all_values_in_range(s: Seq<int>, min:
     s.unique_seq_to_set();
     // because s_set only has values between min and max, it's a subset 
     // of the set containing all values between min and max
-    assert(s_set.subset_of(set_int_range(min, max)));
-    lemma_int_range(min, max);
-    lemma_len_subset(s_set, set_int_range(min, max));
-    assert(s.len() <= set_int_range(min, max).len());
+    assert(s_set.subset_of(Set::<int>::range(min, max)));
+//    lemma_int_range(min, max);
+    lemma_len_subset(s_set, Set::<int>::range(min, max));
+    assert(s.len() <= Set::<int>::range(min, max).len());
 }
 
 // This executable function clones a vector of objects of type `T`

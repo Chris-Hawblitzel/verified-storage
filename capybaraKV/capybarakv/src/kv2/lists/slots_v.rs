@@ -10,6 +10,17 @@ use vstd::set_lib::*;
 
 verus! {
 
+// {(u, i): (u64, int) | f(u) && 0 <= i < g(u)}
+pub(super) open spec fn set_u64_int(f: spec_fn(u64) -> bool, g: spec_fn(u64) -> int) -> Set::<(u64, int)> {
+    Set::<u64>::from_finite_type(f).map_flatten_by(
+        |u: u64| Set::<int>::range(0, g(u)).map_by(
+            |i: int| (u, i),
+            |p: (u64, int)| p.1,
+        ),
+        |p: (u64, int)| p.0,
+    )
+}
+
 impl<L> ListTableInternalView<L>
     where
         L: PmCopy + LogicalRange + Sized + std::fmt::Debug,
@@ -33,11 +44,20 @@ impl<L> ListTableInternalView<L>
                 let m = self.durable_mapping.as_snapshot().m;
                 let s = m.dom().to_seq();
                 let prefix = s.take(pos);
-                let tups = Set::<(u64, int)>::new(|tup: (u64, int)| {
-                    let (head, i) = tup;
-                    &&& prefix.contains(head)
-                    &&& 0 <= i < m[head].len()
-                });
+//                let tups =
+// Set<(A, Set<B>)>
+// Set<(A, B)>
+//Set::<u64>::range(u64::MIN, u64::MAX).insert(u64::MAX).filter(|head| prefix.contains(head))
+//    .map_by(
+//        |head: u64| (head, Set::<int>::range(0, m[head].len() as int)),
+//        |tup: (u64, Set<int>)| tup.0,
+//    );
+//                let tups = Set::<(u64, int)>::new(|tup: (u64, int)| {
+//                    let (head, i) = tup;
+//                    &&& prefix.contains(head)
+//                    &&& 0 <= i < m[head].len()
+//                });
+                let tups = set_u64_int(|head: u64| prefix.contains(head), |head: u64| m[head].len() as int);
                 &&& tups.finite()
                 &&& prefix.fold_left(0, |total: int, head: u64| total + m[head].len()) == tups.len()
             }),
@@ -47,28 +67,31 @@ impl<L> ListTableInternalView<L>
         let m = self.durable_mapping.as_snapshot().m;
         let s = m.dom().to_seq();
         let prefix = s.take(pos);
-        let tups = Set::<(u64, int)>::new(|tup: (u64, int)| {
-            let (head, i) = tup;
-            &&& prefix.contains(head)
-            &&& 0 <= i < m[head].len()
-        });
+        let tups = set_u64_int(|head: u64| prefix.contains(head), |head: u64| m[head].len() as int);
+//        let tups = Set::<(u64, int)>::new(|tup: (u64, int)| {
+//            let (head, i) = tup;
+//            &&& prefix.contains(head)
+//            &&& 0 <= i < m[head].len()
+//        });
         let f = |total: int, head: u64| total + m[head].len();
         lemma_set_to_seq_has_same_length_with_no_duplicates(m.dom());
         if pos > 0 {
-            let tups_prev = Set::<(u64, int)>::new(|tup: (u64, int)| {
-                let (head, i) = tup;
-                &&& s.take(pos - 1).contains(head)
-                &&& 0 <= i < m[head].len()
-            });
-            let tups_cur = Set::<(u64, int)>::new(|tup: (u64, int)| {
-                let (head, i) = tup;
-                &&& head == s[pos - 1]
-                &&& 0 <= i < m[head].len()
-            });
+            let tups_prev = set_u64_int(|head: u64| s.take(pos - 1).contains(head), |head: u64| m[head].len() as int);
+            let tups_cur = set_u64_int(|head: u64| head == s[pos - 1], |head: u64| m[head].len() as int);
+//            let tups_prev = Set::<(u64, int)>::new(|tup: (u64, int)| {
+//                let (head, i) = tup;
+//                &&& s.take(pos - 1).contains(head)
+//                &&& 0 <= i < m[head].len()
+//            });
+//            let tups_cur = Set::<(u64, int)>::new(|tup: (u64, int)| {
+//                let (head, i) = tup;
+//                &&& head == s[pos - 1]
+//                &&& 0 <= i < m[head].len()
+//            });
             assert(tups_cur.finite() && tups_cur.len() == m[s[pos - 1]].len()) by {
-                lemma_int_range(0, m[s[pos - 1]].len() as int);
+//                lemma_int_range(0, m[s[pos - 1]].len() as int);
                 lemma_bijection_makes_sets_have_equal_size(
-                    set_int_range(0, m[s[pos - 1]].len() as int),
+                    Set::<int>::range(0, m[s[pos - 1]].len() as int),
                     tups_cur,
                     |i: int| (s[pos - 1], i),
                     |tup: (u64, int)| tup.1
@@ -125,25 +148,19 @@ impl<L> ListTableInternalView<L>
             assert(self.row_info.contains_key(self.free_list[pos]));
         }
 
-        let free_row_addrs = Set::<u64>::new(
-            |row_addr: u64| self.row_info.contains_key(row_addr) && self.row_info[row_addr] is InFreeList
-        );
-        let list_row_addrs = Set::<u64>::new(
-            |row_addr: u64| self.row_info.contains_key(row_addr) && self.row_info[row_addr] is NowhereFree
-        );
-        let valid_row_addrs = Set::<u64>::new(
-            |row_addr: u64| self.row_info.contains_key(row_addr)
-        );
-        let list_head_addrs = Set::<u64>::new(
-            |row_addr: u64| self.durable_mapping.row_info.contains_key(row_addr) &&
-                            self.durable_mapping.row_info[row_addr].pos == 0
-        );
+        let free_row_addrs =
+            self.row_info.dom().filter(|row_addr: u64| self.row_info[row_addr] is InFreeList);
+        let list_row_addrs =
+            self.row_info.dom().filter(|row_addr: u64| self.row_info[row_addr] is NowhereFree);
+        let valid_row_addrs = self.row_info.dom();
+        let list_head_addrs = self.durable_mapping.row_info.dom().filter(
+            |row_addr: u64| self.durable_mapping.row_info[row_addr].pos == 0);
 
         assert(m.dom() == self.durable_mapping.list_elements.dom());
         let list_heads = m.dom().to_seq();
 
         assert(valid_row_addrs.finite() && valid_row_addrs.len() == sm.table.num_rows) by {
-            assert(valid_row_addrs =~= Set::<u64>::new(|row_addr: u64| sm.table.validate_row_addr(row_addr)));
+            assert(valid_row_addrs =~= Set::<u64>::from_finite_type(|row_addr: u64| sm.table.validate_row_addr(row_addr)));
             sm.table.lemma_valid_row_set_len();
         }
         assert(free_row_addrs.finite()) by {
@@ -168,11 +185,12 @@ impl<L> ListTableInternalView<L>
             self.free_list.unique_seq_to_set();
         }
 
-        let tups = Set::<(u64, int)>::new(|tup: (u64, int)| {
-            let (head, i) = tup;
-            &&& list_heads.contains(head)
-            &&& 0 <= i < m[head].len()
-        });
+        let tups = set_u64_int(|head: u64| list_heads.contains(head), |head: u64| m[head].len() as int);
+//let tups = Set::<(u64, int)>::new(|tup: (u64, int)| {
+//    let (head, i) = tup;
+//    &&& list_heads.contains(head)
+//    &&& 0 <= i < m[head].len()
+//});
         assert(tups.finite() && list_heads.fold_left(0, addr_to_len) == tups.len()) by {
             self.lemma_corresponds_implies_sum_lengths_equals_num_pos_tuples(sm, list_heads.len() as int);
             assert(list_heads.take(list_heads.len() as int) =~= list_heads);
